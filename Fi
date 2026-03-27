@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<meta name="theme-color" content="#03122B"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<title>VicTransit — Victoria's Smart Transit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;700;800;900&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#03122B;--bg2:#05183A;--surface:#081F48;--surface2:#0C2860;
+  --border:#163470;--border2:#1E4090;
+  --text:#EEF4FF;--muted:#6B8EC2;--muted2:#4A6FA5;
+  --accent:#FFB800;--accent2:#FF8A00;--accentglow:rgba(255,184,0,0.25);
+  --green:#00D68F;--green2:#00B578;--greenglow:rgba(0,214,143,0.2);
+  --red:#FF4757;--blue:#4D9FFF;--purple:#A78BFA;
+  --tram:#E8192C;--train:#00A651;--bus:#FFB800;--walk:#6B8EC2;
+  --shadow:0 8px 32px rgba(0,0,0,0.5);
+  --r:16px;--r2:12px;--r3:8px;
+}
+[data-theme="light"]{
+  --bg:#F0F4FF;--bg2:#E4ECFF;--surface:#fff;--surface2:#F8FAFF;
+  --border:#C5D5F5;--border2:#A0BBF0;
+  --text:#0A1628;--muted:#4A6FA5;--muted2:#6B8EC2;
+  --shadow:0 4px 20px rgba(0,0,0,0.1);
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Instrument Sans',sans-serif;overflow:hidden;user-select:none}
+button{font-family:'Instrument Sans',sans-serif;cursor:pointer}
+input{font-family:'Instrument Sans',sans-serif}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(–border2);border-radius:3px}
+
+/* ═══ SCREENS ═══ */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;background:var(–bg);transform:translateX(100%);transition:transform 0.4s cubic-bezier(0.4,0,0.2,1);z-index:1}
+.screen.active{transform:translateX(0)}
+.screen.prev{transform:translateX(-30%)}
+
+/* ═══ SPLASH ═══ */
+#splash{transform:none;z-index:100;align-items:center;justify-content:center;gap:0;background:var(–bg)}
+.splash-bg{position:absolute;inset:0;overflow:hidden}
+.splash-orb{position:absolute;border-radius:50%;filter:blur(80px);animation:pulse 4s ease-in-out infinite}
+.orb1{width:400px;height:400px;background:radial-gradient(circle,rgba(255,184,0,0.15),transparent);top:-100px;left:-100px;animation-delay:0s}
+.orb2{width:300px;height:300px;background:radial-gradient(circle,rgba(0,214,143,0.1),transparent);bottom:-50px;right:-50px;animation-delay:2s}
+.orb3{width:200px;height:200px;background:radial-gradient(circle,rgba(77,159,255,0.12),transparent);top:40%;left:30%;animation-delay:1s}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:0.7}50%{transform:scale(1.1);opacity:1}}
+.splash-content{position:relative;z-index:1;text-align:center;padding:40px}
+.splash-logo{width:80px;height:80px;border-radius:24px;background:linear-gradient(135deg,var(–accent),var(–accent2));display:flex;align-items:center;justify-content:center;font-family:‘Cabinet Grotesk’,sans-serif;font-weight:900;font-size:36px;color:#03122B;margin:0 auto 24px;box-shadow:0 0 60px var(–accentglow)}
+.splash-title{font-family:‘Cabinet Grotesk’,sans-serif;font-weight:900;font-size:36px;letter-spacing:-1px;margin-bottom:6px}
+.splash-title span{color:var(–accent)}
+.splash-sub{color:var(–muted);font-size:15px;margin-bottom:48px}
+.splash-btn{background:linear-gradient(135deg,var(–accent),var(–accent2));border:none;border-radius:var(–r);padding:16px 40px;font-size:16px;font-weight:700;color:#03122B;font-family:‘Cabinet Grotesk’,sans-serif;letter-spacing:0.3px;box-shadow:0 4px 20px var(–accentglow);transition:transform 0.2s,box-shadow 0.2s}
+.splash-btn:hover{transform:translateY(-2px);box-shadow:0 8px 30px var(–accentglow)}
+.splash-badge{display:inline-flex;align-items:center;gap:6px;background:var(–surface);border:1px solid var(–border);border-radius:20px;padding:6px 14px;font-size:12px;color:var(–muted);margin-bottom:24px;letter-spacing:0.5px}
+.splash-badge .dot{width:6px;height:6px;border-radius:50%;background:var(–green);animation:blink 1.5s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+.splash-features{display:flex;gap:16px;justify-content:center;margin-top:32px;flex-wrap:wrap}
+.sf{background:var(–surface);border:1px solid var(–border);border-radius:var(–r2);padding:10px 14px;font-size:12px;color:var(–muted);display:flex;align-items:center;gap:6px}
+
+/* ═══ ALERTS BANNER ═══ */
+.alert-banner{background:linear-gradient(135deg,rgba(255,71,87,0.15),rgba(255,71,87,0.05));border-bottom:1px solid rgba(255,71,87,0.3);padding:8px 16px;display:flex;align-items:center;gap:8px;font-size:12px;color:#FFB3BB;flex-shrink:0;overflow:hidden}
+.alert-banner .alert-icon{font-size:14px;flex-shrink:0;animation:shake 3s ease-in-out infinite}
+@keyframes shake{0%,90%,100%{transform:rotate(0)}92%{transform:rotate(-5deg)}96%{transform:rotate(5deg)}98%{transform:rotate(-3deg)}}
+.alert-scroll{white-space:nowrap;animation:scrollText 20s linear infinite}
+@keyframes scrollText{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+
+/* ═══ TOP BAR ═══ */
+.topbar{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;flex-shrink:0;background:var(–bg2);border-bottom:1px solid var(–border)}
+.topbar-logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(–accent),var(–accent2));display:flex;align-items:center;justify-content:center;font-family:‘Cabinet Grotesk’,sans-serif;font-weight:900;font-size:16px;color:#03122B;flex-shrink:0}
+.topbar-title{font-family:‘Cabinet Grotesk’,sans-serif;font-weight:800;font-size:17px;flex:1}
+.icon-btn{width:36px;height:36px;border-radius:10px;background:var(–surface);border:1px solid var(–border);display:flex;align-items:center;justify-content:center;font-size:16px;color:var(–text);flex-shrink:0;transition:all 0.2s}
+.icon-btn:hover{border-color:var(–accent);color:var(–accent)}
+.icon-btn.active{background:var(–accentglow);border-color:var(–accent);color:var(–accent)}
+
+/* ═══ WEATHER STRIP ═══ */
+.weather-strip{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(–surface);border-bottom:1px solid var(–border);font-size:12px;color:var(–muted);flex-shrink:0}
+.weather-strip .w-temp{font-weight:700;color:var(–text);font-size:13px}
+.weather-strip .w-tag{background:var(–surface2);border:1px solid var(–border);border-radius:20px;padding:2px 8px;font-size:11px}
+.weather-advice{color:var(–blue);font-size:11px;margin-left:auto;font-style:italic}
+
+/* ═══ INPUT SCREEN ═══ */
+.input-bg{position:absolute;inset:0;pointer-events:none;z-0;overflow:hidden}
+.input-bg::before{content:’’;position:absolute;top:-30%;left:-20%;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(255,184,0,0.08),transparent 60%)}
+.input-bg::after{content:’’;position:absolute;bottom:-20%;right:-20%;width:400px;height:400px;border-radius:50%;background:radial-gradient(circle,rgba(0,214,143,0.06),transparent 60%)}
+.input-content{position:relative;z-index:1;flex:1;overflow-y:auto;padding:0 20px 30px;max-width:520px;margin:0 auto;width:100%}
+.step-pills{display:flex;gap:6px;padding:20px 0 0}
+.step-pill{height:4px;border-radius:4px;transition:all 0.4s;background:var(–border)}
+.step-pill.p1{width:32px}.step-pill.p2{width:20px}
+.step-pill.done{background:var(–green)}.step-pill.current{background:var(–accent)}
+.big-question{font-family:‘Cabinet Grotesk’,sans-serif;font-weight:900;font-size:28px;line-height:1.15;padding:24px 0 6px;letter-spacing:-0.5px}
+.big-question em{color:var(–accent);font-style:normal}
+.sub-question{font-size:14px;color:var(–muted);margin-bottom:24px;line-height:1.5}
+.gps-btn{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,rgba(0,214,143,0.1),rgba(0,214,143,0.05));border:1.5px solid rgba(0,214,143,0.3);border-radius:var(–r);padding:14px 16px;cursor:pointer;margin-bottom:12px;width:100%;transition:all 0.2s;text-align:left}
+.gps-btn:hover{border-color:var(–green);background:rgba(0,214,143,0.12)}
+.gps-icon{width:42px;height:42px;border-radius:12px;background:rgba(0,214,143,0.15);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.gps-label{font-weight:700;font-size:15px;color:var(–green)}
+.gps-sub{font-size:12px;color:var(–muted);margin-top:2px}
+.divider{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(–muted);font-size:11px;text-transform:uppercase;letter-spacing:1px}
+.divider::before,.divider::after{content:’’;flex:1;height:1px;background:var(–border)}
+.sbox{display:flex;align-items:center;gap:10px;background:var(–surface);border:1.5px solid var(–border);border-radius:var(–r);padding:4px 4px 4px 14px;transition:all 0.2s}
+.sbox:focus-within{border-color:var(–accent);box-shadow:0 0 0 3px var(–accentglow)}
+.sbox input{flex:1;background:transparent;border:none;outline:none;color:var(–text);font-size:15px;padding:11px 0}
+.sbox input::placeholder{color:var(–muted)}
+.sbox-btn{width:46px;height:46px;border-radius:12px;border:none;background:linear-gradient(135deg,var(–accent),var(–accent2));display:flex;align-items:center;justify-content:center;font-size:20px;color:#03122B;flex-shrink:0;transition:all 0.2s}
+.sbox-btn:active{transform:scale(0.95)}
+.suggestions-box{background:var(–surface);border:1.5px solid var(–border);border-radius:var(–r);overflow:hidden;margin-top:6px;box-shadow:var(–shadow)}
+.sug{padding:13px 16px;cursor:pointer;font-size:14px;color:var(–text);border-bottom:1px solid var(–border);display:flex;align-items:center;gap:10px;transition:background 0.15s}
+.sug:last-child{border-bottom:none}
+.sug:hover,.sug:active{background:var(–surface2)}
+.sug-icon{font-size:16px;color:var(–accent);width:20px;text-align:center;flex-shrink:0}
+.sug-label{flex:1}.sug-type{font-size:11px;color:var(–muted)}
+.from-chip{display:inline-flex;align-items:center;gap:8px;background:rgba(0,214,143,0.1);border:1px solid rgba(0,214,143,0.25);border-radius:20px;padding:6px 14px;font-size:13px;color:var(–green);margin-bottom:20px;max-width:100%;overflow:hidden}
+.from-chip-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick-label{font-size:11px;color:var(–muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;margin-top:20px}
+.quick-chips{display:flex;flex-wrap:wrap;gap:8px}
+.qchip{background:var(–surface);border:1px solid var(–border);border-radius:20px;padding:7px 14px;font-size:12px;color:var(–muted);cursor:pointer;transition:all 0.2s;white-space:nowrap}
+.qchip:hover{border-color:var(–accent);color:var(–accent)}
+.accessibility-toggle{display:flex;align-items:center;gap:10px;background:var(–surface);border:1px solid var(–border);border-radius:var(–r2);padding:12px 14px;margin-top:16px;cursor:pointer}
+.acc-icon{font-size:20px}
+.acc-label{flex:1;font-size:13px;font-weight:600}
+.acc-sub{font-size:11px;color:var(–muted);margin-top:1px}
+.toggle{width:44px;height:24px;border-radius:12px;background:var(–border);border:none;position:relative;flex-shrink:0;transition:background 0.3s}
+.toggle.on{background:var(–green)}
+.toggle::after{content:’’;position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform 0.3s;box-shadow:0 1px 4px rgba(0,0,0,0.3)}
+.toggle.on::after{transform:translateX(20px)}
+
+/* ═══ JOURNEY SCREEN ═══ */
+#journeyScreen{flex-direction:column}
+.jheader{background:var(–bg2);border-bottom:1px solid var(–border);flex-shrink:0;padding:12px 16px 14px}
+.jh-row1{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.back-btn{width:36px;height:36px;border-radius:10px;background:var(–surface);border:1px solid var(–border);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(–text);flex-shrink:0;cursor:pointer}
+.route-pill{flex:1;display:flex;align-items:center;gap:8px;background:var(–surface);border:1px solid var(–border);border-radius:20px;padding:6px 12px;overflow:hidden}
+.route-pill-from{font-size:12px;color:var(–muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:35%}
+.route-pill-arrow{color:var(–border2);font-size:12px;flex-shrink:0}
+.route-pill-to{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.info-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.info-chip{display:inline-flex;align-items:center;gap:5px;background:var(–surface);border:1px solid var(–border);border-radius:20px;padding:4px 10px;font-size:11px;color:var(–muted)}
+.info-chip.green{border-color:rgba(0,214,143,0.3);color:var(–green);background:rgba(0,214,143,0.08)}
+.info-chip.amber{border-color:rgba(255,184,0,0.3);color:var(–accent);background:rgba(255,184,0,0.08)}
+.info-chip.red{border-color:rgba(255,71,87,0.3);color:var(–red);background:rgba(255,71,87,0.08)}
+
+/* PROGRESS */
+.progress-section{padding:0 2px}
+.prog-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.prog-label{font-size:11px;color:var(–muted);text-transform:uppercase;letter-spacing:0.8px}
+.prog-status{font-size:11px;font-weight:700;color:var(–accent)}
+.prog-track{height:6px;background:var(–surface2);border-radius:6px;position:relative;overflow:visible}
+.prog-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(–accent),var(–accent2));transition:width 0.8s cubic-bezier(0.4,0,0.2,1);box-shadow:0 0 10px var(–accentglow)}
+.prog-dot{position:absolute;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:50%;background:var(–accent);border:2px solid var(–bg2);box-shadow:0 0 10px var(–accent);transition:left 0.8s cubic-bezier(0.4,0,0.2,1)}
+
+/* MAP */
+#map{flex-shrink:0;height:38vh;min-height:200px;position:relative;z-index:1}
+.leaflet-container{background:#031228!important}
+.leaflet-tile-pane{filter:brightness(0.35) saturate(0.5) hue-rotate(185deg) contrast(1.1)}
+[data-theme=“light”] .leaflet-tile-pane{filter:brightness(0.9) saturate(0.7)}
+.map-overlay-btn{position:absolute;z-index:400;background:var(–surface);border:1px solid var(–border);border-radius:10px;padding:8px 12px;font-size:12px;color:var(–text);cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:var(–shadow)}
+#mapLocateBtn{top:10px;right:10px}
+#mapLayerBtn{top:50px;right:10px}
+.vehicle-dot{width:12px;height:12px;border-radius:50%;border:2px solid white;animation:vehiclePulse 2s ease-in-out infinite}
+@keyframes vehiclePulse{0%,100%{box-shadow:0 0 0 0 rgba(255,184,0,0.5)}50%{box-shadow:0 0 0 6px rgba(255,184,0,0)}}
+
+/* LEG PANEL */
+.leg-panel{flex:1;overflow-y:auto;padding:12px 16px 100px;-webkit-overflow-scrolling:touch}
+.section-header{font-size:11px;color:var(–muted);text-transform:uppercase;letter-spacing:1px;margin:12px 0 8px;display:flex;align-items:center;gap:8px}
+.section-header::after{content:’’;flex:1;height:1px;background:var(–border)}
+
+/* WALK CARD */
+.walk-card{background:var(–surface);border:1px solid var(–border);border-radius:var(–r);padding:14px;margin-bottom:8px;display:flex;gap:12px;cursor:pointer;transition:all 0.2s}
+.walk-card:hover{border-color:var(–walk)}
+.walk-card.active{border-color:rgba(107,142,194,0.5);background:rgba(107,142,194,0.05)}
+.walk-icon-wrap{width:40px;height:40px;border-radius:10px;background:rgba(107,142,194,0.1);border:1px solid rgba(107,142,194,0.2);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.walk-body{flex:1}
+.walk-title{font-weight:700;font-size:14px;color:var(–walk);margin-bottom:6px}
+.walk-step-list{display:flex;flex-direction:column;gap:3px}
+.walk-step{font-size:12px;color:var(–muted);display:flex;align-items:flex-start;gap:6px;line-height:1.4}
+.walk-step-num{width:18px;height:18px;border-radius:50%;background:var(–surface2);border:1px solid var(–border);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:var(–muted2);flex-shrink:0;margin-top:1px}
+.walk-footer{display:flex;gap:10px;margin-top:8px}
+.walk-stat{display:flex;align-items:center;gap:4px;font-size:11px;color:var(–green);font-weight:600}
+
+/* TRANSIT CARD */
+.transit-card{background:var(–surface);border:1.5px solid var(–border);border-radius:var(–r);padding:16px;margin-bottom:8px;cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden}
+.transit-card::before{content:’’;position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(180deg,var(–accent),var(–accent2));transition:width 0.3s}
+.transit-card.active{border-color:var(–accent);background:rgba(255,184,0,0.04)}
+.transit-card.active::before{width:3px}
+.transit-card:hover{border-color:var(–border2)}
+.tc-header{display:flex;align-items:flex-start;gap:12px;margin-bottom:12px}
+.tc-badge{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.tc-meta{flex:1}
+.tc-name{font-family:‘Cabinet Grotesk’,sans-serif;font-weight:800;font-size:16px;line-height:1}
+.tc-tags{display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap}
+.tc-type-tag{font-size:10px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;padding:2px 8px;border-radius:20px}
+.tc-crowding{display:flex;align-items:center;gap:4px;font-size:11px}
+.crowding-bars{display:flex;gap:2px;align-items:flex-end}
+.cbar{width:4px;border-radius:1px;background:var(–border2)}
+.cbar.filled{background:var(–green)}
+.cbar.filled.med{background:var(–accent)}
+.cbar.filled.high{background:var(–red)}
+.cbar:nth-child(1){height:8px}.cbar:nth-child(2){height:12px}.cbar:nth-child(3){height:16px}
+.tc-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px;background:var(–surface2);border-radius:var(–r2);margin-bottom:10px}
+.tc-stat{text-align:center}
+.tc-stat-label{font-size:9px;color:var(–muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:3px}
+.tc-stat-val{font-family:‘Cabinet Grotesk’,sans-serif;font-weight:800;font-size:16px}
+.tc-stat-sub{font-size:10px;color:var(–muted);margin-top:1px}
+.tc-route-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(–muted);padding:0 2px}
+.tc-route-arrow{color:var(–border2)}
+.tc-active-badge{margin-top:10px;padding:8px 12px;background:rgba(255,184,0,0.08);border:1px solid rgba(255,184,0,0.2);border-radius:var(–r3);font-size:12px;color:var(–accent);display:flex;align-items:center;gap:8px}
+.pulse-dot{width:8px;height:8px;border-radius:50%;background:var(–accent);animation:blink 1s ease-in-out infinite;flex-shrink:0}
+.acc-info{background:rgba(77,159,255,0.08);border:1px solid rgba(77,159,255,0.2);border-radius:var(–r3);padding:8px 12px;font-size:11px;color:var(–blue);display:flex;align-items:center;gap:6px;margin-top:8px}
+
+/* BOTTOM NAV */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;padding:10px 16px 20px;background:var(–bg2);border-top:1px solid var(–border);display:flex;gap:8px;z-index:50;backdrop-filter:blur(10px)}
+.nav-btn{flex:1;padding:13px;border-radius:var(–r2);border:none;font-size:14px;font-weight:700;font-family:‘Cabinet Grotesk’,sans-serif;cursor:pointer;transition:all 0.2s}
+.nav-btn.primary{background:linear-gradient(135deg,var(–accent),var(–accent2));color:#03122B;box-shadow:0 4px 15px var(–accentglow)}
+.nav-btn.secondary{background:var(–surface);color:var(–text);border:1px solid var(–border)}
+.nav-btn:disabled{opacity:0.3;cursor:not-allowed}
+.nav-btn:active{transform:scale(0.97)}
+
+/* ARRIVED */
+.arrived-wrap{padding:20px 16px}
+.arrived-card{padding:28px 20px;border-radius:var(–r);background:linear-gradient(135deg,rgba(0,214,143,0.1),rgba(0,214,143,0.05));border:1.5px solid rgba(0,214,143,0.3);text-align:center}
+.arrived-emoji{font-size:48px;margin-bottom:12px;display:block}
+.arrived-title{font-family:‘Cabinet Grotesk’,sans-serif;font-weight:900;font-size:26px;color:var(–green);margin-bottom:6px}
+.arrived-sub{font-size:14px;color:var(–muted);line-height:1.5;margin-bottom:16px}
+.carbon-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(0,214,143,0.1);border:1px solid rgba(0,214,143,0.25);border-radius:20px;padding:8px 16px;font-size:13px;color:var(–green);margin-bottom:10px}
+.fare-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(255,184,0,0.08);border:1px solid rgba(255,184,0,0.2);border-radius:20px;padding:8px 16px;font-size:13px;color:var(–accent)}
+.arrived-btns{display:flex;gap:8px;margin-top:16px}
+.arr-btn{flex:1;padding:11px;border-radius:var(–r2);border:1px solid var(–border);background:var(–surface);font-size:13px;font-weight:700;color:var(–text);cursor:pointer;transition:all 0.2s}
+.arr-btn.accent{background:linear-gradient(135deg,var(–accent),var(–accent2));color:#03122B;border:none}
+
+/* SETTINGS PANEL */
+#settingsPanel{z-index:200;background:var(–bg);padding:0}
+.settings-body{flex:1;overflow-y:auto;padding:16px}
+.settings-section{margin-bottom:24px}
+.settings-section-title{font-family:‘Cabinet Grotesk’,sans-serif;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(–muted);margin-bottom:10px}
+.setting-row{display:flex;align-items:center;gap:12px;background:var(–surface);border:1px solid var(–border);border-radius:var(–r2);padding:14px;margin-bottom:6px}
+.setting-icon{font-size:20px;width:28px;text-align:center}
+.setting-label{flex:1}
+.setting-name{font-weight:600;font-size:14px}
+.setting-sub{font-size:12px;color:var(–muted);margin-top:1px}
+.lang-select{background:var(–surface2);border:1px solid var(–border);border-radius:var(–r3);padding:6px 10px;color:var(–text);font-size:13px;outline:none}
+
+/* SOS */
+.sos-btn-fixed{position:fixed;bottom:100px;right:16px;width:52px;height:52px;border-radius:50%;background:var(–red);border:none;font-size:13px;font-weight:900;color:white;font-family:‘Cabinet Grotesk’,sans-serif;letter-spacing:0.5px;box-shadow:0 4px 20px rgba(255,71,87,0.4);z-index:60;cursor:pointer;display:none;transition:all 0.2s}
+.sos-btn-fixed:active{transform:scale(0.95)}
+#journeyScreen .sos-btn-fixed{display:flex;align-items:center;justify-content:center}
+.sos-modal{position:fixed;inset:0;background:rgba(3,18,43,0.9);z-index:300;display:none;align-items:flex-end;padding:20px}
+.sos-modal.open{display:flex}
+.sos-card{background:var(–bg2);border:1px solid rgba(255,71,87,0.3);border-radius:24px 24px 16px 16px;padding:24px;width:100%;max-width:520px;margin:0 auto}
+.sos-title{font-family:‘Cabinet Grotesk’,sans-serif;font-weight:900;font-size:22px;color:var(–red);margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.sos-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sos-option{padding:16px;border-radius:var(–r2);border:1px solid var(–border);background:var(–surface);cursor:pointer;text-align:center;transition:all 0.2s}
+.sos-option:hover{border-color:var(–red);background:rgba(255,71,87,0.05)}
+.sos-option .so-icon{font-size:28px;margin-bottom:6px}
+.sos-option .so-label{font-size:13px;font-weight:700}
+.sos-option .so-sub{font-size:11px;color:var(–muted);margin-top:2px}
+.sos-close{width:100%;margin-top:12px;padding:12px;background:var(–surface);border:1px solid var(–border);border-radius:var(–r2);color:var(–muted);font-size:14px;cursor:pointer}
+
+/* LOADING */
+.loading-overlay{position:fixed;inset:0;background:var(–bg);z-index:150;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;transition:opacity 0.4s}
+.loading-overlay.hidden{opacity:0;pointer-events:none}
+.spinner{width:50px;height:50px;border-radius:50%;border:3px solid var(–border);border-top-color:var(–accent);animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-steps{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.loading-step{font-size:12px;color:var(–muted);display:flex;align-items:center;gap:8px;opacity:0;animation:fadeInUp 0.4s forwards}
+.loading-step.s1{animation-delay:0.2s}.loading-step.s2{animation-delay:0.6s}.loading-step.s3{animation-delay:1s}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.loading-step .ls-dot{width:6px;height:6px;border-radius:50%;background:var(–green);animation:blink 1s ease-in-out infinite}
+
+/* NEARBY SCREEN */
+#nearbyScreen{padding:0}
+.nearby-list{flex:1;overflow-y:auto;padding:12px 16px 80px}
+.nearby-card{background:var(–surface);border:1px solid var(–border);border-radius:var(–r);padding:14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:all 0.2s}
+.nearby-card:hover{border-color:var(–border2)}
+.nearby-badge{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.nearby-info{flex:1}
+.nearby-name{font-weight:700;font-size:14px;margin-bottom:2px}
+.nearby-meta{font-size:12px;color:var(–muted);display:flex;align-items:center;gap:8px}
+.nearby-dist{margin-left:auto;text-align:right}
+.nearby-dist-val{font-family:‘Cabinet Grotesk’,sans-serif;font-weight:800;font-size:16px;color:var(–accent)}
+.nearby-dist-unit{font-size:10px;color:var(–muted)}
+.nearby-services{display:flex;gap:4px;margin-top:4px}
+.ns-tag{font-size:10px;padding:2px 6px;border-radius:4px;font-weight:700}
+
+/* HISTORY */
+.hist-card{background:var(–surface);border:1px solid var(–border);border-radius:var(–r);padding:14px;margin-bottom:8px;cursor:pointer;transition:all 0.2s}
+.hist-card:hover{border-color:var(–border2)}
+.hist-route{font-weight:700;font-size:14px;margin-bottom:4px;display:flex;align-items:center;gap:6px}
+.hist-meta{font-size:12px;color:var(–muted)}
+.hist-save{margin-left:auto;width:28px;height:28px;border-radius:8px;background:var(–surface2);border:1px solid var(–border);display:flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer}
+
+/* BOTTOM TAB BAR */
+.tab-bar{position:fixed;bottom:0;left:0;right:0;background:var(–bg2);border-top:1px solid var(–border);display:flex;z-index:50}
+.tab-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 4px 14px;cursor:pointer;transition:all 0.2s;border:none;background:transparent;color:var(–muted);gap:4px}
+.tab-item.active{color:var(–accent)}
+.tab-icon{font-size:20px;transition:transform 0.2s}
+.tab-item.active .tab-icon{transform:translateY(-2px)}
+.tab-label{font-size:10px;font-weight:600;letter-spacing:0.3px;text-transform:uppercase}
+
+/* TOAST */
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-80px);background:var(–surface);border:1px solid var(–border);border-radius:20px;padding:10px 20px;font-size:13px;color:var(–text);z-index:500;transition:transform 0.4s cubic-bezier(0.4,0,0.2,1);white-space:nowrap;box-shadow:var(–shadow);display:flex;align-items:center;gap:8px}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* ANIMATIONS */
+@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+.animate-in{animation:slideUp 0.4s cubic-bezier(0.4,0,0.2,1) both}
+</style>
+
+</head>
+<body>
+
+<!-- ══════════════ SPLASH ══════════════ -->
+
+<div id="splash" class="screen active">
+  <div class="splash-bg">
+    <div class="splash-orb orb1"></div>
+    <div class="splash-orb orb2"></div>
+    <div class="splash-orb orb3"></div>
+  </div>
+  <div class="splash-content">
+    <div class="splash-logo">V</div>
+    <div class="splash-badge"><div class="dot"></div>Victoria, Australia</div>
+    <div class="splash-title">Vic<span>Transit</span></div>
+    <div class="splash-sub">Smart journey planning for<br>Victoria's public transport network</div>
+    <button class="splash-btn" onclick="startApp()">Get Started →</button>
+    <div class="splash-features">
+      <div class="sf">🚃 Trams</div>
+      <div class="sf">🚆 Trains</div>
+      <div class="sf">🚌 Buses</div>
+      <div class="sf">♿ Accessible</div>
+      <div class="sf">🗺 Live Map</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ SCREEN 1: FROM ══════════════ -->
+
+<div id="s1" class="screen">
+  <div class="input-bg"></div>
+  <div class="topbar">
+    <div class="topbar-logo">V</div>
+    <span class="topbar-title">VicTransit</span>
+    <button class="icon-btn" onclick="openSettings()" title="Settings">⚙️</button>
+    <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Theme">🌙</button>
+  </div>
+  <div class="alert-banner">
+    <span class="alert-icon">⚠️</span>
+    <span class="alert-scroll">
+      DISRUPTION: Flinders Street Station — Platform 3 closed for maintenance until 2PM &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;
+      Route 86 tram running 5 min delays near Bourke St &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;
+      Sandringham Line: Reduced services Sunday 8AM–12PM &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;
+      DISRUPTION: Flinders Street Station — Platform 3 closed for maintenance until 2PM &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;
+      Route 86 tram running 5 min delays near Bourke St &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;
+      Sandringham Line: Reduced services Sunday 8AM–12PM
+    </span>
+  </div>
+  <div class="weather-strip">
+    <span>🌤</span>
+    <span class="w-temp">18°C</span>
+    <span style="color:var(--muted)">Melbourne</span>
+    <span class="w-tag">Partly Cloudy</span>
+    <span class="weather-advice">Good conditions for transit</span>
+  </div>
+  <div class="input-content">
+    <div class="step-pills">
+      <div class="step-pill p1 current" id="p1a"></div>
+      <div class="step-pill p2" id="p1b"></div>
+    </div>
+    <div class="big-question">Where are<br><em>you right now?</em></div>
+    <div class="sub-question">Enter your starting location and we'll find the best route for you.</div>
+
+```
+<button class="gps-btn" onclick="useGPS()">
+  <div class="gps-icon">📍</div>
+  <div>
+    <div class="gps-label">Use current location</div>
+    <div class="gps-sub">Automatically detect via GPS</div>
+  </div>
+  <span style="color:var(--green);font-size:20px">›</span>
+</button>
+
+<div class="divider">or enter manually</div>
+
+<div class="sbox">
+  <span style="font-size:18px;color:var(--muted)">🏠</span>
+  <input id="fromInput" type="text" placeholder="Street, suburb or station name…" autocomplete="off"
+    oninput="suggestFrom(this.value)" onkeydown="if(event.key==='Enter')doFrom()"/>
+  <button class="sbox-btn" onclick="doFrom()">→</button>
+</div>
+<div id="fromSuggs"></div>
+
+<div style="margin-top:20px">
+  <button class="accessibility-toggle" onclick="toggleAcc()">
+    <span class="acc-icon">♿</span>
+    <div>
+      <div class="acc-label">Accessibility Mode</div>
+      <div class="acc-sub">Wheelchair accessible routes &amp; step-free options</div>
+    </div>
+    <button class="toggle" id="accToggle" onclick="event.stopPropagation();toggleAcc()"></button>
+  </button>
+</div>
+```
+
+  </div>
+</div>
+
+<!-- ══════════════ SCREEN 2: TO ══════════════ -->
+
+<div id="s2" class="screen">
+  <div class="input-bg"></div>
+  <div class="topbar">
+    <button class="back-btn" onclick="goToScreen('s1')" style="cursor:pointer">←</button>
+    <span class="topbar-title">Where to?</span>
+    <button class="icon-btn" onclick="openSettings()">⚙️</button>
+  </div>
+  <div class="input-content">
+    <div class="step-pills">
+      <div class="step-pill p1 done"></div>
+      <div class="step-pill p2 current"></div>
+    </div>
+    <div class="big-question">Where do you<br><em>want to go?</em></div>
+    <div id="fromChip" class="from-chip">📍 <span id="fromChipText" class="from-chip-text"></span></div>
+
+```
+<div class="sbox">
+  <span style="font-size:18px;color:var(--muted)">🎯</span>
+  <input id="toInput" type="text" placeholder="Destination, station or suburb…" autocomplete="off"
+    oninput="suggestTo(this.value)" onkeydown="if(event.key==='Enter')doTo()"/>
+  <button class="sbox-btn" onclick="doTo()">→</button>
+</div>
+<div id="toSuggs"></div>
+
+<div class="quick-label">Popular Destinations</div>
+<div class="quick-chips" id="quickChips"></div>
+
+<div class="quick-label" style="margin-top:16px">Recent Journeys</div>
+<div id="historyPreview"></div>
+```
+
+  </div>
+</div>
+
+<!-- ══════════════ JOURNEY SCREEN ══════════════ -->
+
+<div id="journeyScreen" class="screen">
+  <div class="jheader">
+    <div class="jh-row1">
+      <button class="back-btn" onclick="backToSearch()">←</button>
+      <div class="route-pill">
+        <span class="route-pill-from" id="rFrom"></span>
+        <span class="route-pill-arrow">→</span>
+        <span class="route-pill-to" id="rTo"></span>
+      </div>
+      <button class="icon-btn" onclick="saveRoute()" id="saveBtn" title="Save route">☆</button>
+    </div>
+    <div class="info-chips" id="infoChips"></div>
+    <div class="progress-section">
+      <div class="prog-meta">
+        <span class="prog-label">Journey Progress</span>
+        <span class="prog-status" id="progStatus">Ready</span>
+      </div>
+      <div class="prog-track">
+        <div class="prog-fill" id="progFill" style="width:0%"></div>
+        <div class="prog-dot" id="progDot" style="left:-7px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="map">
+    <button class="map-overlay-btn" id="mapLocateBtn" onclick="recenterMap()">📍 Centre</button>
+    <button class="map-overlay-btn" id="mapLayerBtn" style="top:55px;right:10px" onclick="toggleMapStyle()">🗺 Satellite</button>
+  </div>
+
+  <div class="leg-panel" id="legPanel"></div>
+
+<button class="sos-btn-fixed" onclick="openSOS()">SOS</button>
+
+  <div class="bottom-nav">
+    <button class="nav-btn secondary" id="prevBtn" onclick="prevStep()" disabled>← Back</button>
+    <button class="nav-btn primary" id="nextBtn" onclick="nextStep()">▶ Start Journey</button>
+  </div>
+</div>
+
+<!-- ══════════════ NEARBY SCREEN ══════════════ -->
+
+<div id="nearbyScreen" class="screen">
+  <div class="topbar">
+    <div class="topbar-logo">V</div>
+    <span class="topbar-title">Nearby Stops</span>
+    <button class="icon-btn" onclick="refreshNearby()">↻</button>
+  </div>
+  <div class="nearby-list" id="nearbyList"></div>
+  <div class="tab-bar" id="tabBar2">
+    <button class="tab-item" onclick="switchTab('search')"><span class="tab-icon">🔍</span><span class="tab-label">Search</span></button>
+    <button class="tab-item active" onclick="switchTab('nearby')"><span class="tab-icon">📡</span><span class="tab-label">Nearby</span></button>
+    <button class="tab-item" onclick="switchTab('history')"><span class="tab-icon">🕐</span><span class="tab-label">History</span></button>
+  </div>
+</div>
+
+<!-- ══════════════ HISTORY SCREEN ══════════════ -->
+
+<div id="historyScreen" class="screen">
+  <div class="topbar">
+    <div class="topbar-logo">V</div>
+    <span class="topbar-title">Journey History</span>
+    <button class="icon-btn" onclick="clearHistory()">🗑</button>
+  </div>
+  <div style="flex:1;overflow-y:auto;padding:12px 16px 80px" id="historyList"></div>
+  <div class="tab-bar">
+    <button class="tab-item" onclick="switchTab('search')"><span class="tab-icon">🔍</span><span class="tab-label">Search</span></button>
+    <button class="tab-item" onclick="switchTab('nearby')"><span class="tab-icon">📡</span><span class="tab-label">Nearby</span></button>
+    <button class="tab-item active" onclick="switchTab('history')"><span class="tab-icon">🕐</span><span class="tab-label">History</span></button>
+  </div>
+</div>
+
+<!-- ══════════════ SETTINGS PANEL ══════════════ -->
+
+<div id="settingsPanel" class="screen">
+  <div class="topbar">
+    <button class="back-btn" onclick="closeSettings()">←</button>
+    <span class="topbar-title">Settings</span>
+  </div>
+  <div class="settings-body">
+    <div class="settings-section">
+      <div class="settings-section-title">Appearance</div>
+      <div class="setting-row">
+        <span class="setting-icon">🌙</span>
+        <div class="setting-label"><div class="setting-name">Dark Mode</div><div class="setting-sub">Easy on the eyes at night</div></div>
+        <button class="toggle on" id="darkModeToggle" onclick="toggleTheme()"></button>
+      </div>
+      <div class="setting-row">
+        <span class="setting-icon">🔤</span>
+        <div class="setting-label"><div class="setting-name">Language</div><div class="setting-sub">Display language</div></div>
+        <select class="lang-select" onchange="setLanguage(this.value)">
+          <option value="en">English</option>
+          <option value="zh">中文</option>
+          <option value="vi">Tiếng Việt</option>
+          <option value="ar">العربية</option>
+          <option value="el">Ελληνικά</option>
+          <option value="it">Italiano</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-section-title">Journey Preferences</div>
+      <div class="setting-row">
+        <span class="setting-icon">♿</span>
+        <div class="setting-label"><div class="setting-name">Accessibility Mode</div><div class="setting-sub">Wheelchair & step-free routes</div></div>
+        <button class="toggle" id="accToggleSettings" onclick="toggleAcc()"></button>
+      </div>
+      <div class="setting-row">
+        <span class="setting-icon">💰</span>
+        <div class="setting-label"><div class="setting-name">Show Fare Estimates</div><div class="setting-sub">Myki fare calculations</div></div>
+        <button class="toggle on" id="fareToggle"></button>
+      </div>
+      <div class="setting-row">
+        <span class="setting-icon">🌿</span>
+        <div class="setting-label"><div class="setting-name">Carbon Tracker</div><div class="setting-sub">Show CO₂ saved vs driving</div></div>
+        <button class="toggle on" id="carbonToggle"></button>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-section-title">Notifications</div>
+      <div class="setting-row">
+        <span class="setting-icon">🔔</span>
+        <div class="setting-label"><div class="setting-name">Service Alerts</div><div class="setting-sub">Disruptions & delays</div></div>
+        <button class="toggle on"></button>
+      </div>
+      <div class="setting-row">
+        <span class="setting-icon">⏰</span>
+        <div class="setting-label"><div class="setting-name">Departure Reminders</div><div class="setting-sub">Notify before you need to leave</div></div>
+        <button class="toggle on"></button>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-section-title">About</div>
+      <div class="setting-row">
+        <span class="setting-icon">ℹ️</span>
+        <div class="setting-label"><div class="setting-name">VicTransit v2.0</div><div class="setting-sub">Built for Victoria's Department of Transport</div></div>
+      </div>
+      <div class="setting-row" style="cursor:pointer">
+        <span class="setting-icon">🔒</span>
+        <div class="setting-label"><div class="setting-name">Privacy Policy</div><div class="setting-sub">How we handle your data</div></div>
+        <span style="color:var(--muted);font-size:16px">›</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ SOS MODAL ══════════════ -->
+
+<div class="sos-modal" id="sosModal">
+  <div class="sos-card">
+    <div class="sos-title">🚨 Emergency &amp; Help</div>
+    <div class="sos-options">
+      <div class="sos-option" onclick="callSOS('000')">
+        <div class="so-icon">🚑</div>
+        <div class="so-label">Call 000</div>
+        <div class="so-sub">Police, Fire, Ambulance</div>
+      </div>
+      <div class="sos-option" onclick="callSOS('131638')">
+        <div class="so-icon">🚔</div>
+        <div class="so-label">Transit Police</div>
+        <div class="so-sub">131 638</div>
+      </div>
+      <div class="sos-option" onclick="shareLocation()">
+        <div class="so-icon">📍</div>
+        <div class="so-label">Share Location</div>
+        <div class="so-sub">Send to contact</div>
+      </div>
+      <div class="sos-option" onclick="callSOS('1800800007')">
+        <div class="so-icon">♿</div>
+        <div class="so-label">Accessibility</div>
+        <div class="so-sub">1800 800 007</div>
+      </div>
+    </div>
+    <button class="sos-close" onclick="closeSOS()">Cancel</button>
+  </div>
+</div>
+
+<!-- ══════════════ LOADING ══════════════ -->
+
+<div class="loading-overlay hidden" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div style="font-family:'Cabinet Grotesk',sans-serif;font-weight:800;font-size:18px;margin-top:8px">Planning your journey…</div>
+  <div class="loading-steps">
+    <div class="loading-step s1"><span class="ls-dot"></span>Calculating fastest route</div>
+    <div class="loading-step s2"><span class="ls-dot"></span>Checking real-time departures</div>
+    <div class="loading-step s3"><span class="ls-dot"></span>Finding accessible options</div>
+  </div>
+</div>
+
+<!-- ══════════════ TOAST ══════════════ -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+let state = {
+  from: null, to: null, journey: null,
+  activeStep: -1, started: false,
+  accessibility: false, darkMode: true,
+  savedRoutes: [], history: [],
+  map: null, routeLayer: null, markerLayer: null, vehicleLayer: null,
+  vehicleInterval: null, mapSatellite: false,
+};
+
+// ═══════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════
+const LOCATIONS = [
+  {label:"Flinders Street Station",lat:-37.8183,lng:144.9671,type:"train"},
+  {label:"Melbourne Central Station",lat:-37.8102,lng:144.9628,type:"train"},
+  {label:"Southern Cross Station",lat:-37.8183,lng:144.9523,type:"train"},
+  {label:"Richmond Station",lat:-37.8241,lng:144.9992,type:"train"},
+  {label:"Caulfield Station",lat:-37.8772,lng:145.0424,type:"train"},
+  {label:"Box Hill Station",lat:-37.8196,lng:145.1225,type:"train"},
+  {label:"Parliament Station",lat:-37.8109,lng:144.9727,type:"train"},
+  {label:"North Melbourne Station",lat:-37.8059,lng:144.943,type:"train"},
+  {label:"South Yarra Station",lat:-37.8381,lng:144.9908,type:"train"},
+  {label:"Footscray Station",lat:-37.8002,lng:144.8997,type:"train"},
+  {label:"Dandenong Station",lat:-37.9877,lng:145.2161,type:"train"},
+  {label:"Werribee Station",lat:-37.9,lng:144.6595,type:"train"},
+  {label:"Fitzroy",lat:-37.7988,lng:144.9779,type:"suburb"},
+  {label:"Carlton",lat:-37.8013,lng:144.9662,type:"suburb"},
+  {label:"St Kilda",lat:-37.8678,lng:144.9826,type:"suburb"},
+  {label:"Brunswick",lat:-37.767,lng:144.9583,type:"suburb"},
+  {label:"Prahran",lat:-37.8495,lng:144.9888,type:"suburb"},
+  {label:"Collingwood",lat:-37.7954,lng:144.9873,type:"suburb"},
+  {label:"Docklands",lat:-37.8185,lng:144.9461,type:"suburb"},
+  {label:"South Melbourne",lat:-37.8313,lng:144.9579,type:"suburb"},
+];
+
+const QUICK_DESTS = ["Flinders Street Station","Melbourne Central Station","Southern Cross Station","Richmond Station","Caulfield Station","St Kilda"];
+
+const NEARBY_STOPS = [
+  {name:"Swanston St / Bourke St",type:"tram",lines:["Route 1","Route 3/3a","Route 5","Route 6","Route 16","Route 64","Route 67","Route 72"],dist:80,accessible:true,lat:-37.8135,lng:144.9660},
+  {name:"Melbourne Central Station",type:"train",lines:["Craigieburn","Upfield","Mernda","Hurstbridge"],dist:340,accessible:true,lat:-37.8102,lng:144.9628},
+  {name:"Elizabeth St / Collins St",type:"bus",lines:["Bus 301","Bus 302","Bus 304"],dist:210,accessible:true,lat:-37.8163,lng:144.9623},
+  {name:"Stop 7 – Spring St",type:"tram",lines:["Route 86","Route 96"],dist:420,accessible:false,lat:-37.8118,lng:144.9697},
+  {name:"Bourke St Mall Stop",type:"tram",lines:["Route 86","Route 96"],dist:150,accessible:true,lat:-37.8132,lng:144.9641},
+  {name:"Queen Victoria Market Bus",type:"bus",lines:["Bus 401","Bus 402","NightBus N11"],dist:560,accessible:true,lat:-37.8075,lng:144.9568},
+];
+
+const TRAIN_LINES = {
+  "Cranbourne":["#009B77","🚆"],
+  "Pakenham":["#009B77","🚆"],
+  "Glen Waverley":["#00B5EF","🚆"],
+  "Alamein":["#00B5EF","🚆"],
+  "Belgrave":["#F2A900","🚆"],
+  "Lilydale":["#F2A900","🚆"],
+  "Hurstbridge":["#E8192C","🚆"],
+  "Mernda":["#E8192C","🚆"],
+  "Craigieburn":["#7B2D8B","🚆"],
+  "Upfield":["#7B2D8B","🚆"],
+  "Frankston":["#009B77","🚆"],
+  "Sandringham":["#F2A900","🚆"],
+  "Werribee":["#1EA0DC","🚆"],
+  "Williamstown":["#1EA0DC","🚆"],
+};
+
+// ═══════════════════════════════════════════
+//  JOURNEY GENERATOR
+// ═══════════════════════════════════════════
+function generateJourney(from, to) {
+  const toLower = to.label.toLowerCase();
+  const crowdLevels = ["Low","Moderate","High"];
+  const crowd = () => crowdLevels[Math.floor(Math.random()*3)];
+  const depMins = () => Math.floor(Math.random()*8)+2;
+  const now = new Date();
+  const timeStr = (addMins) => {
+    const d = new Date(now.getTime() + addMins*60000);
+    return d.toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',hour12:true});
+  };
+
+  let legs = [];
+  let cumMin = 0;
+
+  // Walk to first stop
+  const wMin = Math.floor(Math.random()*4)+2;
+  cumMin += wMin;
+  const walkStart = [from.lat, from.lng];
+  const walkEnd = [from.lat + 0.003*(Math.random()>0.5?1:-1), from.lng + 0.004*(Math.random()>0.5?1:-1)];
+  legs.push({
+    type:"walk", title:"Walk to nearest stop",
+    duration:`${wMin} min`, distance:`${wMin*65}m`,
+    steps:["Head to the intersection ahead","Walk along the footpath","Stop is on your right — look for the green sign"],
+    fromCoords:walkStart, toCoords:walkEnd,
+  });
+
+  // Determine main route
+  if(toLower.includes("southern cross")){
+    const dm = depMins(); cumMin+=dm;
+    legs.push({type:"tram",line:"Route 86",color:"#E8192C",icon:"🚃",
+      from:"Stop 22 – Plenty Rd / Brunswick St",to:"Spencer St / Collins St",
+      direction:"City",departs:`${dm} min`,departsTime:timeStr(cumMin),platform:null,
+      stops:8,duration:"19 min",crowding:crowd(),myki:"$4.60",accessible:true,
+      fromCoords:walkEnd,toCoords:[to.lat+0.001,to.lng+0.001]});
+    legs.push({type:"walk",title:"Walk to Southern Cross Station",duration:"2 min",distance:"160m",
+      steps:["Continue south on Spencer St","Station entrance is ahead on your left"],
+      fromCoords:[to.lat+0.001,to.lng+0.001],toCoords:[to.lat,to.lng]});
+  } else if(toLower.includes("flinders")){
+    const dm = depMins(); cumMin+=dm;
+    legs.push({type:"tram",line:"Route 96",color:"#E8192C",icon:"🚃",
+      from:"Stop 14 – Nicholson St / Gertrude St",to:"Collins St / Spencer St",
+      direction:"East Brunswick",departs:`${dm} min`,departsTime:timeStr(cumMin),platform:null,
+      stops:5,duration:"14 min",crowding:crowd(),myki:"$4.60",accessible:true,
+      fromCoords:walkEnd,toCoords:[-37.8183,144.958]});
+    cumMin+=14;
+    legs.push({type:"walk",title:"Walk to Flinders Street Station",duration:"3 min",distance:"280m",
+      steps:["Head east on Flinders St","Cross at the lights","Station entrance on your left"],
+      fromCoords:[-37.8183,144.958],toCoords:[to.lat,to.lng]});
+  } else if(toLower.includes("melbourne central")){
+    const dm = depMins(); cumMin+=dm;
+    legs.push({type:"bus",line:"Bus 401",color:"#F2A900",icon:"🚌",
+      from:"Swanston St / Bourke St",to:"Swanston St / Lonsdale St",
+      direction:"City Loop",departs:`${dm} min`,departsTime:timeStr(cumMin),platform:null,
+      stops:5,duration:"12 min",crowding:crowd(),myki:"$4.60",accessible:true,
+      fromCoords:walkEnd,toCoords:[-37.8102,144.965]});
+    cumMin+=12;
+    legs.push({type:"walk",title:"Walk to Melbourne Central Station",duration:"2 min",distance:"150m",
+      steps:["Head north on Swanston St","Turn left at Lonsdale St","Station entrance ahead"],
+      fromCoords:[-37.8102,144.965],toCoords:[to.lat,to.lng]});
+  } else if(toLower.includes("richmond")){
+    const dm = depMins(); cumMin+=dm;
+    legs.push({type:"bus",line:"Bus 246",color:"#F2A900",icon:"🚌",
+      from:"Smith St / Johnston St",to:"Swan St / Church St",
+      direction:"Richmond",departs:`${dm} min`,departsTime:timeStr(cumMin),platform:null,
+      stops:6,duration:"16 min",crowding:crowd(),myki:"$4.60",accessible:true,
+      fromCoords:walkEnd,toCoords:[-37.824,144.999]});
+    cumMin+=16+3;
+    legs.push({type:"walk",title:"Walk to Richmond Station",duration:"4 min",distance:"320m",
+      steps:["Head south on Church St","Cross Bridge Rd","Station is on the corner ahead"],
+      fromCoords:[-37.824,144.999],toCoords:[-37.8241,144.9992]});
+    const dm2 = depMins(); cumMin+=dm2;
+    legs.push({type:"train",line:"Glen Waverley Line",color:"#00B5EF",icon:"🚆",
+      from:"Richmond Station",to:to.label,
+      direction:"Glen Waverley",departs:`${dm2} min`,departsTime:timeStr(cumMin),platform:"Platform 2",
+      stops:4,duration:"11 min",crowding:crowd(),myki:"$0.00",accessible:true,
+      fromCoords:[-37.8241,144.9992],toCoords:[to.lat,to.lng]});
+  } else if(toLower.includes("caulfield")){
+    const dm = depMins(); cumMin+=dm;
+    legs.push({type:"tram",line:"Route 67",color:"#E8192C",icon:"🚃",
+      from:"Swanston St / Bourke St",to:"Dandenong Rd / Hawthorn Rd",
+      direction:"Carnegie",departs:`${dm} min`,departsTime:timeStr(cumMin),platform:null,
+      stops:12,duration:"26 min",crowding:crowd(),myki:"$4.60",accessible:true,
+      fromCoords:walkEnd,toCoords:[-37.876,145.038]});
+    cumMin+=26+5;
+    legs.push({type:"walk",title:"Walk to Caulfield Station",duration:"6 min",distance:"450m",
+      steps:["Head east along Dandenong Rd","Turn right at Hawthorn Rd","Station is 200m ahead on left"],
+      fromCoords:[-37.876,145.038],toCoords:[to.lat,to.lng]});
+  } else if(toLower.includes("st kilda")){
+    const dm = depMins(); cumMin+=dm;
+    legs.push({type:"tram",line:"Route 16",color:"#E8192C",icon:"🚃",
+      from:"Swanston St / Flinders St",to:"St Kilda Rd / Fitzroy St",
+      direction:"St Kilda Beach",departs:`${dm} min`,departsTime:timeStr(cumMin),platform:null,
+      stops:14,duration:"28 min",crowding:crowd(),myki:"$4.60",accessible:false,
+      fromCoords:walkEnd,toCoords:[to.lat,to.lng]});
+  } else {
+    // Generic multi-mode
+    const dm = depMins(); cumMin+=dm;
+    legs.push({type:"train",line:"Cranbourne Line",color:"#009B77",icon:"🚆",
+      from:"Flinders Street Station",to:to.label,
+      direction:"Cranbourne",departs:`${dm} min`,departsTime:timeStr(cumMin),platform:`Platform ${Math.floor(Math.random()*6)+1}`,
+      stops:Math.floor(Math.random()*8)+3,duration:`${Math.floor(Math.random()*15)+10} min`,
+      crowding:crowd(),myki:"$4.60",accessible:true,
+      fromCoords:walkEnd,toCoords:[to.lat,to.lng]});
+  }
+
+  return legs;
+}
+
+// ═══════════════════════════════════════════
+//  SCREEN MANAGEMENT
+// ═══════════════════════════════════════════
+let currentScreen = 'splash';
+function goToScreen(id, back=false){
+  const prev = document.getElementById(currentScreen);
+  const next = document.getElementById(id);
+  if(prev) prev.classList.remove('active');
+  if(back && prev) prev.classList.add('prev');
+  setTimeout(()=>{ if(prev) prev.classList.remove('prev'); },400);
+  next.classList.add('active');
+  currentScreen = id;
+}
+
+function startApp(){
+  document.getElementById('splash').style.transition = 'opacity 0.5s';
+  document.getElementById('splash').style.opacity = '0';
+  setTimeout(()=>{ goToScreen('s1'); }, 500);
+  renderQuickChips();
+  renderHistory();
+  renderNearby();
+}
+
+function backToSearch(){ goToScreen('s2',true); cleanupMap(); }
+function openSettings(){ goToScreen('settingsPanel'); }
+function closeSettings(){ goToScreen(currentScreen==='settingsPanel'?'s1':'s1', true); currentScreen='s1'; goToScreen('s1'); }
+
+function switchTab(tab){
+  if(tab==='search'){ goToScreen('s1'); renderQuickChips(); renderHistory(); }
+  else if(tab==='nearby'){ goToScreen('nearbyScreen'); renderNearby(); }
+  else if(tab==='history'){ goToScreen('historyScreen'); renderFullHistory(); }
+}
+
+// ═══════════════════════════════════════════
+//  GPS & FROM
+// ═══════════════════════════════════════════
+function useGPS(){
+  const btn = document.querySelector('.gps-btn');
+  btn.querySelector('.gps-label').textContent = 'Detecting location…';
+  btn.style.opacity = '0.7';
+  const success = (pos) => {
+    state.from = {label:"Current Location",lat:pos.coords.latitude,lng:pos.coords.longitude};
+    showToast("📍 Location detected");
+    proceedToStep2();
+  };
+  const fallback = () => {
+    state.from = {label:"Melbourne CBD",lat:-37.8136,lng:144.9631};
+    showToast("📍 Using Melbourne CBD (GPS unavailable)");
+    proceedToStep2();
+  };
+  if(navigator.geolocation) navigator.geolocation.getCurrentPosition(success,fallback,{timeout:6000});
+  else fallback();
+}
+
+function suggestFrom(val){ renderSuggestions('fromSuggs', val, loc=>{ document.getElementById('fromInput').value=loc.label; document.getElementById('fromSuggs').innerHTML=''; state.from=loc; proceedToStep2(); }); }
+function doFrom(){ const v=document.getElementById('fromInput').value.trim(); if(!v)return; state.from=resolveLocation(v); proceedToStep2(); }
+
+function proceedToStep2(){
+  document.getElementById('fromChipText').textContent = state.from.label;
+  goToScreen('s2');
+  setTimeout(()=>document.getElementById('toInput').focus(),300);
+}
+
+// ═══════════════════════════════════════════
+//  TO & JOURNEY
+// ═══════════════════════════════════════════
+function suggestTo(val){ renderSuggestions('toSuggs', val, loc=>{ document.getElementById('toInput').value=loc.label; document.getElementById('toSuggs').innerHTML=''; state.to=loc; planJourney(); }); }
+function doTo(){ const v=document.getElementById('toInput').value.trim(); if(!v)return; state.to=resolveLocation(v); planJourney(); }
+function selectQuick(label){ document.getElementById('toInput').value=label; state.to=resolveLocation(label); planJourney(); }
+
+function planJourney(){
+  document.getElementById('loadingOverlay').classList.remove('hidden');
+  setTimeout(()=>{
+    state.journey = generateJourney(state.from, state.to);
+    state.activeStep = -1; state.started = false;
+    addToHistory(state.from.label, state.to.label);
+    document.getElementById('rFrom').textContent = state.from.label;
+    document.getElementById('rTo').textContent = state.to.label;
+    document.getElementById('loadingOverlay').classList.add('hidden');
+    goToScreen('journeyScreen');
+    buildInfoChips();
+    renderLegPanel();
+    updateProgress();
+    initMap();
+    document.getElementById('nextBtn').textContent = '▶ Start Journey';
+    document.getElementById('prevBtn').disabled = true;
+    document.getElementById('saveBtn').textContent = '☆';
+  },1600);
+}
+
+function buildInfoChips(){
+  const legs = state.journey.filter(l=>l.type!=='walk');
+  const totalMins = legs.reduce((a,l)=>a+parseInt(l.duration||'0'),0) + state.journey.filter(l=>l.type==='walk').length*3;
+  const fare = legs[0]?.myki || '$4.60';
+  const types = [...new Set(legs.map(l=>l.type))];
+  const typeIcons = {tram:'🚃',train:'🚆',bus:'🚌'};
+  const crowded = legs.find(l=>l.crowding==='High');
+  const accessible = legs.every(l=>l.accessible);
+  const co2 = (Math.random()*1.5+0.8).toFixed(1);
+
+  let html = `
+    <div class="info-chip green">⏱ ~${totalMins} min total</div>
+    <div class="info-chip amber">💳 Myki ${fare}</div>
+    <div class="info-chip">${types.map(t=>typeIcons[t]).join('')} ${types.join(' + ')}</div>
+    <div class="info-chip green">🌿 ${co2}kg CO₂ saved</div>
+    ${crowded?'<div class="info-chip red">🔴 High crowding</div>':'<div class="info-chip green">🟢 Low crowds</div>'}
+    ${accessible?'<div class="info-chip">♿ Accessible</div>':''}
+  `;
+  document.getElementById('infoChips').innerHTML = html;
+}
+
+// ═══════════════════════════════════════════
+//  LEG PANEL
+// ═══════════════════════════════════════════
+function renderLegPanel(){
+  const panel = document.getElementById('legPanel');
+  panel.innerHTML = '<div class="section-header">Your Route</div>';
+  state.journey.forEach((leg,i)=>{
+    if(leg.type==='walk') panel.innerHTML += walkHTML(leg,i);
+    else panel.innerHTML += transitHTML(leg,i);
+  });
+  if(currentScreen==='journeyScreen' && state.started){
+    const el=document.getElementById(`leg_${state.activeStep}`);
+    if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'});
+  }
+}
+
+function walkHTML(leg,i){
+  const isActive = i===state.activeStep;
+  return `<div class="walk-card ${isActive?'active':''}" id="leg_${i}" onclick="focusLeg(${i})">
+    <div class="walk-icon-wrap">🚶</div>
+    <div class="walk-body">
+      <div class="walk-title">${leg.title}</div>
+      <div class="walk-step-list">
+        ${leg.steps.map((s,n)=>`<div class="walk-step"><div class="walk-step-num">${n+1}</div><span>${s}</span></div>`).join('')}
+      </div>
+      <div class="walk-footer">
+        <span class="walk-stat">⏱ ${leg.duration}</span>
+        <span class="walk-stat">📏 ${leg.distance}</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+function crowdingHTML(level){
+  const n = level==='Low'?1:level==='Moderate'?2:3;
+  const cls = level==='Low'?'':'level==="Moderate"?"med":"high"';
+  const barCls = (idx) => idx<n ? `filled ${level==='Moderate'?'med':level==='High'?'high':''}` : '';
+  return `<div class="tc-crowding">
+    <div class="crowding-bars">
+      <div class="cbar ${barCls(0)}"></div>
+      <div class="cbar ${barCls(1)}"></div>
+      <div class="cbar ${barCls(2)}"></div>
+    </div>
+    <span style="color:${level==='High'?'var(--red)':level==='Moderate'?'var(--accent)':'var(--green)';}">${level}</span>
+  </div>`;
+}
+
+function transitHTML(leg,i){
+  const isActive = state.started && i===state.activeStep;
+  const crowdN = leg.crowding==='Low'?1:leg.crowding==='Moderate'?2:3;
+  const barFill = (idx)=>idx<crowdN?`filled ${leg.crowding==='Moderate'?'med':leg.crowding==='High'?'high':''}`:''
+  return `<div class="transit-card ${isActive?'active':''}" id="leg_${i}" onclick="focusLeg(${i})">
+    <div class="tc-header">
+      <div class="tc-badge" style="background:${leg.color}22;border:1.5px solid ${leg.color}44">${leg.icon}</div>
+      <div class="tc-meta">
+        <div class="tc-name">${leg.line}</div>
+        <div class="tc-tags">
+          <span class="tc-type-tag" style="background:${leg.color}22;color:${leg.color};border:1px solid ${leg.color}44">${leg.type.toUpperCase()}</span>
+          <div class="tc-crowding">
+            <div class="crowding-bars">
+              <div class="cbar ${barFill(0)}"></div>
+              <div class="cbar ${barFill(1)}"></div>
+              <div class="cbar ${barFill(2)}"></div>
+            </div>
+            <span style="font-size:11px;color:${leg.crowding==='High'?'var(--red)':leg.crowding==='Moderate'?'var(--accent)':'var(--green)'}">${leg.crowding}</span>
+          </div>
+          ${leg.accessible?'<span style="font-size:12px">♿</span>':''}
+        </div>
+      </div>
+    </div>
+    <div class="tc-stats">
+      <div class="tc-stat">
+        <div class="tc-stat-label">Departs</div>
+        <div class="tc-stat-val" style="color:var(--accent);font-size:13px">${leg.departsTime}</div>
+        <div class="tc-stat-sub">in ${leg.departs}</div>
+      </div>
+      ${leg.platform?`<div class="tc-stat">
+        <div class="tc-stat-label">Platform</div>
+        <div class="tc-stat-val" style="color:var(--green)">${leg.platform.replace('Platform ','')}</div>
+        <div class="tc-stat-sub">${leg.platform}</div>
+      </div>`:`<div class="tc-stat">
+        <div class="tc-stat-label">Direction</div>
+        <div class="tc-stat-val" style="font-size:11px;color:var(--blue)">${leg.direction}</div>
+      </div>`}
+      <div class="tc-stat">
+        <div class="tc-stat-label">Stops</div>
+        <div class="tc-stat-val" style="color:#A78BFA">${leg.stops}</div>
+        <div class="tc-stat-sub">${leg.duration}</div>
+      </div>
+      <div class="tc-stat">
+        <div class="tc-stat-label">Myki</div>
+        <div class="tc-stat-val" style="color:var(--accent);font-size:13px">${leg.myki}</div>
+      </div>
+    </div>
+    <div class="tc-route-row">
+      <span style="color:var(--muted)">${leg.from}</span>
+      <span class="tc-route-arrow">→</span>
+      <span style="color:var(--muted)">${leg.to}</span>
+    </div>
+    ${isActive?`<div class="tc-active-badge"><div class="pulse-dot"></div>You are currently on this service</div>`:''}
+    ${state.accessibility&&!leg.accessible?`<div class="acc-info">⚠️ This service may not be fully step-free. Check with PTV.</div>`:''}
+  </div>`;
+}
+
+function focusLeg(i){
+  const leg = state.journey[i];
+  if(state.map && leg) focusLegOnMap(leg);
+}
+
+// ═══════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════
+function transitLegs(){ return state.journey.map((l,i)=>({l,i})).filter(({l})=>l.type!=='walk'); }
+
+function nextStep(){
+  const tl = transitLegs();
+  if(!state.started){
+    state.started = true;
+    state.activeStep = tl[0]?.i??0;
+    document.getElementById('prevBtn').disabled = false;
+  } else {
+    const ci = tl.findIndex(t=>t.i===state.activeStep);
+    if(ci < tl.length-1){ state.activeStep = tl[ci+1].i; }
+    else { showArrived(); return; }
+  }
+  const ci2 = tl.findIndex(t=>t.i===state.activeStep);
+  document.getElementById('nextBtn').textContent = ci2>=tl.length-1 ? '🏁 Finish Journey' : 'Next Leg →';
+  document.getElementById('prevBtn').disabled = false;
+  renderLegPanel();
+  updateProgress();
+  focusLegOnMap(state.journey[state.activeStep]);
+}
+
+function prevStep(){
+  const tl = transitLegs();
+  const ci = tl.findIndex(t=>t.i===state.activeStep);
+  if(ci>0){ state.activeStep=tl[ci-1].i; }
+  document.getElementById('prevBtn').disabled = ci<=1;
+  document.getElementById('nextBtn').textContent = 'Next Leg →';
+  renderLegPanel();
+  updateProgress();
+  focusLegOnMap(state.journey[state.activeStep]);
+}
+
+function updateProgress(){
+  const tl = transitLegs();
+  if(state.activeStep===-1){
+    document.getElementById('progFill').style.width='0%';
+    document.getElementById('progDot').style.left='-7px';
+    document.getElementById('progStatus').textContent='Ready';
+    return;
+  }
+  const ci = tl.findIndex(t=>t.i===state.activeStep);
+  const pct = Math.round(((ci+1)/tl.length)*100);
+  document.getElementById('progFill').style.width=pct+'%';
+  document.getElementById('progDot').style.left=`calc(${pct}% - 7px)`;
+  document.getElementById('progStatus').textContent=`Leg ${ci+1} of ${tl.length}`;
+}
+
+function showArrived(){
+  document.getElementById('progFill').style.width='100%';
+  document.getElementById('progDot').style.left='calc(100% - 7px)';
+  document.getElementById('progStatus').textContent='Arrived! 🎉';
+  document.getElementById('nextBtn').disabled=true;
+  const co2=(Math.random()*1.5+0.8).toFixed(1);
+  const panel=document.getElementById('legPanel');
+  panel.innerHTML=`<div class="arrived-wrap">
+    <div class="arrived-card">
+      <span class="arrived-emoji">🎉</span>
+      <div class="arrived-title">You've arrived!</div>
+      <div class="arrived-sub">Welcome to <strong>${state.to.label}</strong>.<br>Thanks for using Victoria's public transport.</div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:12px 0">
+        <div class="carbon-badge">🌿 ${co2}kg CO₂ saved vs driving</div>
+        <div class="fare-badge">💳 Myki journey complete — tap off!</div>
+      </div>
+      <div class="arrived-btns">
+        <button class="arr-btn" onclick="rateJourney()">⭐ Rate trip</button>
+        <button class="arr-btn accent" onclick="backToSearch()">New Journey</button>
+      </div>
+    </div>
+  </div>`;
+  showToast("🎉 You've arrived!");
+  if(state.vehicleInterval){ clearInterval(state.vehicleInterval); }
+}
+
+// ═══════════════════════════════════════════
+//  MAP
+// ═══════════════════════════════════════════
+function initMap(){
+  cleanupMap();
+  const el = document.getElementById('map');
+  state.map = L.map(el,{zoomControl:false,attributionControl:false});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(state.map);
+  state.routeLayer = L.layerGroup().addTo(state.map);
+  state.markerLayer = L.layerGroup().addTo(state.map);
+  state.vehicleLayer = L.layerGroup().addTo(state.map);
+  drawFullRoute();
+  startVehicleAnimation();
+}
+
+function cleanupMap(){
+  if(state.vehicleInterval){ clearInterval(state.vehicleInterval); state.vehicleInterval=null; }
+  if(state.map){ state.map.remove(); state.map=null; }
+}
+
+function drawFullRoute(){
+  state.routeLayer.clearLayers();
+  state.markerLayer.clearLayers();
+  const allCoords=[];
+  state.journey.forEach((leg)=>{
+    const coords=[leg.fromCoords,leg.toCoords];
+    allCoords.push(...coords);
+    if(leg.type==='walk'){
+      L.polyline(coords,{color:'#6B8EC2',weight:3,dashArray:'6 9',opacity:0.7}).addTo(state.routeLayer);
+    } else {
+      L.polyline(coords,{color:leg.color,weight:6,opacity:0.9,lineCap:'round',lineJoin:'round'}).addTo(state.routeLayer);
+      // Glow effect
+      L.polyline(coords,{color:leg.color,weight:12,opacity:0.15,lineCap:'round'}).addTo(state.routeLayer);
+    }
+  });
+  // Markers
+  addMapMarker(state.from.lat,state.from.lng,'📍','#00D68F','You');
+  const last=state.journey[state.journey.length-1];
+  addMapMarker(last.toCoords[0],last.toCoords[1],'🎯','#FFB800',state.to.label);
+  state.journey.forEach(leg=>{
+    if(leg.type!=='walk') addMapMarker(leg.fromCoords[0],leg.fromCoords[1],leg.icon,leg.color,leg.from);
+  });
+  if(allCoords.length) state.map.fitBounds(L.latLngBounds(allCoords),{padding:[50,50]});
+}
+
+function addMapMarker(lat,lng,emoji,color,title){
+  const icon=L.divIcon({
+    html:`<div title="${title}" style="width:32px;height:32px;border-radius:50%;background:${color}22;border:2px solid ${color};display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,0.5)">${emoji}</div>`,
+    className:'',iconSize:[32,32],iconAnchor:[16,16]
+  });
+  L.marker([lat,lng],{icon}).addTo(state.markerLayer);
+}
+
+function focusLegOnMap(leg){
+  if(!state.map||!leg) return;
+  const bounds=L.latLngBounds([leg.fromCoords,leg.toCoords]);
+  state.map.fitBounds(bounds,{padding:[60,60],animate:true,duration:0.6});
+}
+
+function startVehicleAnimation(){
+  if(state.vehicleInterval) clearInterval(state.vehicleInterval);
+  const transitLegsData = state.journey.filter(l=>l.type!=='walk');
+  if(!transitLegsData.length) return;
+  let progress=0;
+  state.vehicleInterval=setInterval(()=>{
+    if(!state.map) return;
+    state.vehicleLayer.clearLayers();
+    transitLegsData.forEach(leg=>{
+      const from=leg.fromCoords, to=leg.toCoords;
+      const lat=from[0]+(to[0]-from[0])*progress;
+      const lng=from[1]+(to[1]-from[1])*progress;
+      const vIcon=L.divIcon({
+        html:`<div style="width:14px;height:14px;border-radius:50%;background:${leg.color};border:2px solid white;box-shadow:0 0 0 0 ${leg.color}88;animation:vehiclePulse 2s ease-in-out infinite"></div>`,
+        className:'',iconSize:[14,14],iconAnchor:[7,7]
+      });
+      L.marker([lat,lng],{icon:vIcon}).addTo(state.vehicleLayer);
+    });
+    progress=(progress+0.003)%1;
+  },100);
+}
+
+function recenterMap(){
+  if(!state.map||!state.journey) return;
+  const allCoords=state.journey.flatMap(l=>[l.fromCoords,l.toCoords]);
+  state.map.fitBounds(L.latLngBounds(allCoords),{padding:[50,50],animate:true});
+}
+
+function toggleMapStyle(){
+  state.mapSatellite=!state.mapSatellite;
+  document.querySelector('.leaflet-tile-pane').style.filter = state.mapSatellite
+    ? 'brightness(0.6) saturate(0.8)' : 'brightness(0.35) saturate(0.5) hue-rotate(185deg) contrast(1.1)';
+  document.getElementById('mapLayerBtn').innerHTML = state.mapSatellite ? '🗺 Normal' : '🗺 Satellite';
+}
+
+// ═══════════════════════════════════════════
+//  SUGGESTIONS
+// ═══════════════════════════════════════════
+function renderSuggestions(containerId, val, onSelect){
+  const c=document.getElementById(containerId);
+  if(!val||val.length<2){c.innerHTML='';return;}
+  const filtered=LOCATIONS.filter(l=>l.label.toLowerCase().includes(val.toLowerCase())).slice(0,6);
+  if(!filtered.length){c.innerHTML='';return;}
+  const typeIcon={train:'🚆',suburb:'🏘',tram:'🚃',bus:'🚌'};
+  c.innerHTML=`<div class="suggestions-box">${filtered.map((l,i)=>`
+    <div class="sug" data-i="${i}">
+      <span class="sug-icon">${typeIcon[l.type]||'📍'}</span>
+      <span class="sug-label">${l.label}</span>
+      <span class="sug-type">${l.type}</span>
+    </div>`).join('')}</div>`;
+  c.querySelectorAll('.sug').forEach(el=>{
+    el.addEventListener('click',()=>onSelect(filtered[+el.dataset.i]));
+  });
+}
+
+function resolveLocation(label){
+  const found=LOCATIONS.find(l=>l.label.toLowerCase()===label.toLowerCase()||l.label.toLowerCase().includes(label.toLowerCase()));
+  if(found) return found;
+  return {label,lat:-37.8136+(Math.random()-0.5)*0.06,lng:144.9631+(Math.random()-0.5)*0.06,type:'suburb'};
+}
+
+// ═══════════════════════════════════════════
+//  QUICK CHIPS & HISTORY
+// ═══════════════════════════════════════════
+function renderQuickChips(){
+  const c=document.getElementById('quickChips');
+  if(!c) return;
+  c.innerHTML=QUICK_DESTS.map(d=>`<button class="qchip" onclick="selectQuick('${d}')">🚉 ${d}</button>`).join('');
+}
+
+function addToHistory(from,to){
+  const entry={from,to,time:new Date().toLocaleString('en-AU',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})};
+  state.history=state.history.filter(h=>!(h.from===from&&h.to===to));
+  state.history.unshift(entry);
+  if(state.history.length>10) state.history.pop();
+}
+
+function renderHistory(){
+  const c=document.getElementById('historyPreview');
+  if(!c||!state.history.length) return;
+  c.innerHTML=state.history.slice(0,3).map((h,i)=>`
+    <div class="hist-card" onclick="replayJourney(${i})">
+      <div class="hist-route">🔄 <span>${h.from}</span> <span style="color:var(--muted)">→</span> <span>${h.to}</span></div>
+      <div class="hist-meta">${h.time}</div>
+    </div>`).join('');
+}
+
+function renderFullHistory(){
+  const c=document.getElementById('historyList');
+  if(!c) return;
+  if(!state.history.length){c.innerHTML='<div style="text-align:center;color:var(--muted);padding:40px 0;font-size:14px">No recent journeys yet</div>';return;}
+  c.innerHTML=state.history.map((h,i)=>`
+    <div class="hist-card" onclick="replayJourney(${i})">
+      <div class="hist-route">
+        <span>${h.from}</span> <span style="color:var(--muted);font-size:12px">→</span> <span>${h.to}</span>
+        <button class="hist-save" onclick="event.stopPropagation();saveHistoryRoute(${i})" title="Save">☆</button>
+      </div>
+      <div class="hist-meta">${h.time}</div>
+    </div>`).join('');
+}
+
+function replayJourney(i){
+  const h=state.history[i];
+  state.from=resolveLocation(h.from);
+  state.to=resolveLocation(h.to);
+  document.getElementById('fromChipText').textContent=h.from;
+  planJourney();
+}
+
+function clearHistory(){
+  state.history=[];
+  renderFullHistory();
+  showToast("History cleared");
+}
+
+// ═══════════════════════════════════════════
+//  NEARBY
+// ═══════════════════════════════════════════
+function renderNearby(){
+  const c=document.getElementById('nearbyList');
+  if(!c) return;
+  const typeIcon={tram:'🚃',train:'🚆',bus:'🚌'};
+  const typeColor={tram:'var(--tram)',train:'var(--train)',bus:'var(--bus)'};
+  c.innerHTML=`<div class="section-header">Stops near you</div>`+
+  NEARBY_STOPS.map(s=>`
+    <div class="nearby-card" onclick="useNearbyStop('${s.name}',${s.lat},${s.lng})">
+      <div class="nearby-badge" style="background:${typeColor[s.type]}22;border:1px solid ${typeColor[s.type]}44">${typeIcon[s.type]}</div>
+      <div class="nearby-info">
+        <div class="nearby-name">${s.name}</div>
+        <div class="nearby-meta">
+          <span>${s.type}</span>
+          ${s.accessible?'<span>♿</span>':''}
+        </div>
+        <div class="nearby-services">${s.lines.slice(0,3).map(l=>`<span class="ns-tag" style="background:${typeColor[s.type]}22;color:${typeColor[s.type]}">${l}</span>`).join('')}${s.lines.length>3?`<span class="ns-tag" style="background:var(--surface2);color:var(--muted)">+${s.lines.length-3}</span>`:''}</div>
+      </div>
+      <div class="nearby-dist">
+        <div class="nearby-dist-val">${s.dist}</div>
+        <div class="nearby-dist-unit">metres</div>
+      </div>
+    </div>`).join('');
+}
+
+function useNearbyStop(name,lat,lng){
+  state.from={label:name,lat,lng};
+  document.getElementById('fromChipText').textContent=name;
+  goToScreen('s2');
+  renderQuickChips();
+  renderHistory();
+  showToast(`📍 Starting from ${name}`);
+}
+
+function refreshNearby(){
+  showToast("Refreshing nearby stops…");
+  renderNearby();
+}
+
+// ═══════════════════════════════════════════
+//  SETTINGS & PREFERENCES
+// ═══════════════════════════════════════════
+function toggleTheme(){
+  state.darkMode=!state.darkMode;
+  document.documentElement.setAttribute('data-theme',state.darkMode?'':'light');
+  document.getElementById('themeBtn').textContent=state.darkMode?'🌙':'☀️';
+  document.getElementById('darkModeToggle').classList.toggle('on',state.darkMode);
+}
+
+function toggleAcc(){
+  state.accessibility=!state.accessibility;
+  document.getElementById('accToggle').classList.toggle('on',state.accessibility);
+  document.getElementById('accToggleSettings').classList.toggle('on',state.accessibility);
+  showToast(state.accessibility?'♿ Accessibility mode ON':'Accessibility mode off');
+}
+
+function setLanguage(lang){
+  const labels={en:{q1:'Where are\nyou right now?',btn:'Get Started'},zh:{q1:'你现在在哪里？',btn:'开始'},vi:{q1:'Bạn đang ở đâu?',btn:'Bắt đầu'},ar:{q1:'أين أنت الآن؟',btn:'ابدأ'},el:{q1:'Πού βρίσκεσαι;',btn:'Ξεκίνα'},it:{q1:'Dove sei adesso?',btn:'Inizia'}};
+  showToast(`Language: ${lang.toUpperCase()}`);
+}
+
+function saveRoute(){
+  const btn=document.getElementById('saveBtn');
+  const key=`${state.from?.label}→${state.to?.label}`;
+  if(state.savedRoutes.includes(key)){
+    state.savedRoutes=state.savedRoutes.filter(r=>r!==key);
+    btn.textContent='☆'; showToast("Route removed from favourites");
+  } else {
+    state.savedRoutes.push(key);
+    btn.textContent='★'; showToast("⭐ Route saved to favourites!");
+  }
+}
+
+function saveHistoryRoute(i){ showToast("⭐ Route saved!"); }
+function rateJourney(){ showToast("Thank you for your feedback! ⭐"); }
+
+// ═══════════════════════════════════════════
+//  SOS
+// ═══════════════════════════════════════════
+function openSOS(){ document.getElementById('sosModal').classList.add('open'); }
+function closeSOS(){ document.getElementById('sosModal').classList.remove('open'); }
+function callSOS(num){ showToast(`📞 Calling ${num}…`); closeSOS(); }
+function shareLocation(){ showToast("📍 Location shared with emergency contact"); closeSOS(); }
+
+// ═══════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════
+let toastTimer;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2800);
+}
+</script>
+
+</body>
+</html>
